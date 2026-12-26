@@ -65,6 +65,7 @@ OWNER_ID = 6499194100  # Replace with your Owner ID
 ADMIN_ID = 6499194100  # Replace with your Admin ID
 YOUR_USERNAME = '@jubayer_ahmed_34'  # Replace with your Telegram username
 UPDATE_CHANNEL = 'https://t.me/mr_ghost34'  # Replace with your update channel link
+EMBED_DASHBOARD_DEFAULT_URL = os.environ.get("EMBED_DASHBOARD_URL", "/")
 
 # Folder setup
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -138,15 +139,21 @@ DASHBOARD_HTML = """
         .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 15px; }
         .card h3 { color: #8b949e; font-size: 0.9rem; margin-bottom: 8px; }
         .card .value { font-size: 1.8rem; font-weight: bold; color: #f0f6fc; }
-        .log-section { background: #010409; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; }
-        .log-header { background: #161b22; padding: 10px 15px; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
+        .log-section, .embed-section { background: #010409; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+        .log-header { background: #161b22; padding: 10px 15px; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
         .log-header span { font-weight: bold; color: #58a6ff; }
-        .controls button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
-        .controls button:hover { background: #30363d; }
-        #log-box { height: 480px; overflow-y: auto; padding: 15px; font-family: 'Courier New', Courier, monospace; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; }
+        .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .controls input { background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; min-width: 240px; }
+        .controls button, .controls a { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; text-decoration: none; }
+        .controls button:hover, .controls a:hover { background: #30363d; }
+        .countdown { color: #8b949e; font-size: 0.8rem; font-family: monospace; }
+        #log-box { height: 420px; overflow-y: auto; padding: 15px; font-family: 'Courier New', Courier, monospace; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; }
         .log-info { color: #58a6ff; }
         .log-warn { color: #d29922; }
         .log-err { color: #f85149; }
+        .embed-frame-wrap { position: relative; background: #0d1117; height: 560px; }
+        #live-dashboard-frame { width: 100%; height: 100%; border: 0; display: none; background: #0d1117; }
+        .embed-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8b949e; gap: 8px; padding: 20px; text-align: center; }
     </style>
 </head>
 <body>
@@ -175,6 +182,26 @@ DASHBOARD_HTML = """
             </div>
         </div>
 
+        <div class="embed-section">
+            <div class="log-header">
+                <span>🌐 Live Link Dashboard (10m Auto-Refresh)</span>
+                <div class="controls">
+                    <input type="url" id="dashboard-url-input" placeholder="https://example.com/dashboard" />
+                    <button onclick="applyDashboardLink()">Load &amp; Start 10m</button>
+                    <button onclick="refreshEmbeddedDashboard()">Refresh Now</button>
+                    <a id="external-link-btn" href="#" target="_blank" rel="noopener noreferrer">Open External</a>
+                    <span class="countdown" id="embed-countdown">Idle</span>
+                </div>
+            </div>
+            <div class="embed-frame-wrap">
+                <div class="embed-placeholder" id="embed-placeholder">
+                    <div>Enter a dashboard URL and click <strong>Load &amp; Start 10m</strong>.</div>
+                    <div style="font-size: 0.85rem;">The live dashboard will stay embedded here and refresh every 10 minutes.</div>
+                </div>
+                <iframe id="live-dashboard-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            </div>
+        </div>
+
         <div class="log-section">
             <div class="log-header">
                 <span>📜 Live Bot Logs</span>
@@ -188,7 +215,14 @@ DASHBOARD_HTML = """
     </div>
 
     <script>
+        const TEN_MINUTES_MS = 10 * 60 * 1000;
+        const DEFAULT_EMBED_URL = {{ default_embed_url | tojson }};
         let autoScroll = true;
+        let embedRefreshTimer = null;
+        let embedCountdownTimer = null;
+        let nextEmbedRefreshAt = null;
+        let activeEmbedUrl = '';
+
         function toggleAutoScroll() {
             autoScroll = !autoScroll;
             document.getElementById('scroll-btn').innerText = 'Auto-Scroll: ' + (autoScroll ? 'ON' : 'OFF');
@@ -202,6 +236,74 @@ DASHBOARD_HTML = """
                 return '<span class="log-warn">' + escaped + '</span>';
             }
             return '<span class="log-info">' + escaped + '</span>';
+        }
+
+        function normalizeUrl(rawUrl) {
+            const trimmed = (rawUrl || '').trim();
+            if (!trimmed) return '';
+            if (trimmed.startsWith('/')) return window.location.origin + trimmed;
+            try {
+                const parsed = new URL(trimmed);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.toString();
+                }
+            } catch (_) {
+                return '';
+            }
+            return '';
+        }
+
+        function withCacheBust(url) {
+            const sep = url.includes('?') ? '&' : '?';
+            return url + sep + '_t=' + Date.now();
+        }
+
+        function updateEmbedCountdown() {
+            const el = document.getElementById('embed-countdown');
+            if (!activeEmbedUrl || !nextEmbedRefreshAt) {
+                el.innerText = 'Idle';
+                return;
+            }
+            const remainingMs = Math.max(0, nextEmbedRefreshAt - Date.now());
+            const totalSec = Math.floor(remainingMs / 1000);
+            const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+            const secs = String(totalSec % 60).padStart(2, '0');
+            el.innerText = `Next refresh: ${mins}:${secs}`;
+        }
+
+        function refreshEmbeddedDashboard() {
+            if (!activeEmbedUrl) return;
+            const frame = document.getElementById('live-dashboard-frame');
+            const placeholder = document.getElementById('embed-placeholder');
+            placeholder.style.display = 'none';
+            frame.style.display = 'block';
+            frame.src = withCacheBust(activeEmbedUrl);
+            nextEmbedRefreshAt = Date.now() + TEN_MINUTES_MS;
+            updateEmbedCountdown();
+        }
+
+        function startTenMinuteLinkDashboard(rawUrl) {
+            const normalized = normalizeUrl(rawUrl);
+            if (!normalized) {
+                alert('Please enter a valid http:// or https:// dashboard URL.');
+                return;
+            }
+            activeEmbedUrl = normalized;
+            localStorage.setItem('chx_embed_dashboard_url', activeEmbedUrl);
+            document.getElementById('dashboard-url-input').value = activeEmbedUrl;
+            document.getElementById('external-link-btn').href = activeEmbedUrl;
+
+            if (embedRefreshTimer) clearInterval(embedRefreshTimer);
+            if (embedCountdownTimer) clearInterval(embedCountdownTimer);
+
+            refreshEmbeddedDashboard();
+            embedRefreshTimer = setInterval(refreshEmbeddedDashboard, TEN_MINUTES_MS);
+            embedCountdownTimer = setInterval(updateEmbedCountdown, 1000);
+        }
+
+        function applyDashboardLink() {
+            const inputVal = document.getElementById('dashboard-url-input').value;
+            startTenMinuteLinkDashboard(inputVal);
         }
 
         async function fetchData() {
@@ -225,6 +327,13 @@ DASHBOARD_HTML = """
             }
         }
 
+        const savedUrl = localStorage.getItem('chx_embed_dashboard_url');
+        const initialUrl = savedUrl || (DEFAULT_EMBED_URL && DEFAULT_EMBED_URL !== '/' ? DEFAULT_EMBED_URL : '');
+        if (initialUrl) {
+            document.getElementById('dashboard-url-input').value = initialUrl;
+            startTenMinuteLinkDashboard(initialUrl);
+        }
+
         fetchData();
         setInterval(fetchData, 2000);
     </script>
@@ -235,7 +344,7 @@ DASHBOARD_HTML = """
 
 @app.route('/')
 def home():
-    return render_template_string(DASHBOARD_HTML)
+    return render_template_string(DASHBOARD_HTML, default_embed_url=EMBED_DASHBOARD_DEFAULT_URL)
 
 
 @app.route('/api/status')
