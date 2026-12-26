@@ -17,8 +17,9 @@ REQUIRED_PACKAGES = {
     "aiohttp": "aiohttp",
     "cfonts": "cfonts",
     "edge-tts": "edge_tts",
-    "imageio-ffmpeg": "imageio_ffmpeg"
+    "imageio-ffmpeg": "imageio_ffmpeg",
 }
+
 
 def auto_install(pip_name, import_name):
     try:
@@ -26,10 +27,13 @@ def auto_install(pip_name, import_name):
     except ModuleNotFoundError:
         print(f"📦 Installing missing package: {pip_name} ...")
         try:
-            subprocess.check_call([sys.executable, "-m", "pip", "install", pip_name])
+            subprocess.check_call(
+                [sys.executable, "-m", "pip", "install", "--no-cache-dir", pip_name]
+            )
             print(f"✅ Installed: {pip_name}")
         except subprocess.CalledProcessError as e:
             print(f"❌ Failed to install {pip_name}: {e}")
+
 
 # Auto-install all required modules
 for pip_pkg, import_pkg in REQUIRED_PACKAGES.items():
@@ -47,7 +51,6 @@ import psutil
 import sqlite3
 import json
 import logging
-import signal
 import threading
 import re
 import atexit
@@ -57,11 +60,11 @@ from flask import Flask, jsonify, render_template_string
 from threading import Thread
 
 # --- Configuration ---
-TOKEN = '9037099103:AAHgJZkNZH8TIhTc2ZHQXLhDcuYhSPqJLr0' # Replace with your actual token
-OWNER_ID = 6499194100 # Replace with your Owner ID
-ADMIN_ID = 6499194100 # Replace with your Admin ID
-YOUR_USERNAME = '@jubayer_ahmed_34' # Replace with your Telegram username
-UPDATE_CHANNEL = 'https://t.me/mr_ghost34' # Replace with your update channel link
+TOKEN = '8480783358:AAEV8jWlpSoaGv_0LXfptkr5lh7-ZZntxGM'  # Replace with your actual token
+OWNER_ID = 6499194100  # Replace with your Owner ID
+ADMIN_ID = 6499194100  # Replace with your Admin ID
+YOUR_USERNAME = '@jubayer_ahmed_34'  # Replace with your Telegram username
+UPDATE_CHANNEL = 'https://t.me/mr_ghost34'  # Replace with your update channel link
 
 # Folder setup
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -89,7 +92,8 @@ admin_ids = {ADMIN_ID, OWNER_ID}
 bot_locked = False
 
 # --- Web Dashboard Log Buffer ---
-LOG_BUFFER = deque(maxlen=250) # Stores last 250 log lines in memory
+LOG_BUFFER = deque(maxlen=250)  # Stores last 250 log lines in memory
+
 
 class MemoryLogHandler(logging.Handler):
     def emit(self, record):
@@ -99,9 +103,13 @@ class MemoryLogHandler(logging.Handler):
         except Exception:
             pass
 
+
 # --- Logging Setup ---
 log_formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+)
 logger = logging.getLogger(__name__)
 
 # Attach memory handler to root logger so all logs show on website
@@ -224,9 +232,11 @@ DASHBOARD_HTML = """
 </html>
 """
 
+
 @app.route('/')
 def home():
     return render_template_string(DASHBOARD_HTML)
+
 
 @app.route('/api/status')
 def api_status():
@@ -238,26 +248,30 @@ def api_status():
         'running_scripts': running_count,
         'total_subs': len(user_subscriptions),
         'bot_locked': bot_locked,
-        'logs': list(LOG_BUFFER)
+        'logs': list(LOG_BUFFER),
     })
+
 
 def run_flask():
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port, use_reloader=False)
 
+
 def keep_alive():
+    port = int(os.environ.get("PORT", 8080))
     t = Thread(target=run_flask)
     t.daemon = True
     t.start()
-    logger.info("Flask Web Dashboard started on port 8080.")
+    logger.info(f"Flask Web Dashboard started on port {port}.")
 # --- End Flask Web Dashboard ---
+
 
 # --- Command Button Layouts ---
 COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["📢 Updates Channel"],
     ["📤 Upload File", "📂 Check Files"],
     ["⚡ Bot Speed", "📊 Statistics"],
-    ["📞 Contact Owner"]
+    ["📞 Contact Owner"],
 ]
 ADMIN_COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["📢 Updates Channel"],
@@ -265,7 +279,7 @@ ADMIN_COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["⚡ Bot Speed", "📊 Statistics"],
     ["💳 Subscriptions", "📢 Broadcast"],
     ["🔒 Lock Bot", "🟢 Running All Code"],
-    ["👑 Admin Panel", "📞 Contact Owner"]
+    ["👑 Admin Panel", "📞 Contact Owner"],
 ]
 
 # --- Database Setup ---
@@ -285,12 +299,13 @@ def init_db():
                      (user_id INTEGER PRIMARY KEY)''')
         c.execute('INSERT OR IGNORE INTO admins (user_id) VALUES (?)', (OWNER_ID,))
         if ADMIN_ID != OWNER_ID:
-             c.execute('INSERT OR IGNORE INTO admins (user_id) VALUES (?)', (ADMIN_ID,))
+            c.execute('INSERT OR IGNORE INTO admins (user_id) VALUES (?)', (ADMIN_ID,))
         conn.commit()
         conn.close()
         logger.info("Database initialized successfully.")
     except Exception as e:
         logger.error(f"❌ Database initialization error: {e}", exc_info=True)
+
 
 def load_data():
     logger.info("Loading data from database...")
@@ -318,12 +333,16 @@ def load_data():
         admin_ids.update(user_id for (user_id,) in c.fetchall())
 
         conn.close()
-        logger.info(f"Data loaded: {len(active_users)} users, {len(user_subscriptions)} subscriptions, {len(admin_ids)} admins.")
+        logger.info(
+            f"Data loaded: {len(active_users)} users, {len(user_subscriptions)} subscriptions, {len(admin_ids)} admins."
+        )
     except Exception as e:
         logger.error(f"❌ Error loading data: {e}", exc_info=True)
 
+
 init_db()
 load_data()
+
 
 # --- Helper Functions ---
 def get_user_folder(user_id):
@@ -331,15 +350,20 @@ def get_user_folder(user_id):
     os.makedirs(user_folder, exist_ok=True)
     return user_folder
 
+
 def get_user_file_limit(user_id):
-    if user_id == OWNER_ID: return OWNER_LIMIT
-    if user_id in admin_ids: return ADMIN_LIMIT
+    if user_id == OWNER_ID:
+        return OWNER_LIMIT
+    if user_id in admin_ids:
+        return ADMIN_LIMIT
     if user_id in user_subscriptions and user_subscriptions[user_id]['expiry'] > datetime.now():
         return SUBSCRIBED_USER_LIMIT
     return FREE_USER_LIMIT
 
+
 def get_user_file_count(user_id):
     return len(user_files.get(user_id, []))
+
 
 def is_bot_running(script_owner_id, file_name):
     script_key = f"{script_owner_id}_{file_name}"
@@ -351,58 +375,74 @@ def is_bot_running(script_owner_id, file_name):
             if not is_running:
                 logger.warning(f"Process {script_info['process'].pid} for {script_key} not running/zombie. Cleaning up.")
                 if 'log_file' in script_info and hasattr(script_info['log_file'], 'close') and not script_info['log_file'].closed:
-                    try: script_info['log_file'].close()
-                    except Exception as log_e: logger.error(f"Error closing log file: {log_e}")
+                    try:
+                        script_info['log_file'].close()
+                    except Exception as log_e:
+                        logger.error(f"Error closing log file: {log_e}")
                 if script_key in bot_scripts:
                     del bot_scripts[script_key]
             return is_running
         except psutil.NoSuchProcess:
             logger.warning(f"Process for {script_key} not found (NoSuchProcess). Cleaning up.")
             if 'log_file' in script_info and hasattr(script_info['log_file'], 'close') and not script_info['log_file'].closed:
-                try: script_info['log_file'].close()
-                except Exception as log_e: logger.error(f"Error closing log file: {log_e}")
+                try:
+                    script_info['log_file'].close()
+                except Exception as log_e:
+                    logger.error(f"Error closing log file: {log_e}")
             if script_key in bot_scripts:
-                 del bot_scripts[script_key]
+                del bot_scripts[script_key]
             return False
         except Exception as e:
             logger.error(f"Error checking process status for {script_key}: {e}", exc_info=True)
             return False
     return False
 
+
 def kill_process_tree(process_info):
     pid = None
     script_key = process_info.get('script_key', 'N/A')
     try:
         if 'log_file' in process_info and hasattr(process_info['log_file'], 'close') and not process_info['log_file'].closed:
-            try: process_info['log_file'].close()
-            except Exception as log_e: logger.error(f"Error closing log file for {script_key}: {log_e}")
+            try:
+                process_info['log_file'].close()
+            except Exception as log_e:
+                logger.error(f"Error closing log file for {script_key}: {log_e}")
 
         process = process_info.get('process')
         if process and hasattr(process, 'pid'):
-           pid = process.pid
-           if pid:
+            pid = process.pid
+            if pid:
                 try:
                     parent = psutil.Process(pid)
                     children = parent.children(recursive=True)
                     for child in children:
-                        try: child.terminate()
-                        except psutil.NoSuchProcess: pass
+                        try:
+                            child.terminate()
+                        except psutil.NoSuchProcess:
+                            pass
                         except Exception:
-                            try: child.kill()
-                            except Exception: pass
-                    gone, alive = psutil.wait_procs(children, timeout=1)
-                    for p in alive:
-                        try: p.kill()
-                        except Exception: pass
+                            try:
+                                child.kill()
+                            except Exception:
+                                pass
+                    psutil.wait_procs(children, timeout=1)
+                    for p in parent.children(recursive=True):
+                        try:
+                            p.kill()
+                        except Exception:
+                            pass
                     try:
                         parent.terminate()
                         parent.wait(timeout=1)
                     except psutil.TimeoutExpired:
                         parent.kill()
-                    except psutil.NoSuchProcess: pass
-                except psutil.NoSuchProcess: pass
+                    except psutil.NoSuchProcess:
+                        pass
+                except psutil.NoSuchProcess:
+                    pass
     except Exception as e:
         logger.error(f"❌ Unexpected error killing process tree for PID {pid or 'N/A'} ({script_key}): {e}", exc_info=True)
+
 
 # --- Automatic Package Installation & Script Running ---
 def attempt_install_pip(module_name, message):
@@ -412,20 +452,21 @@ def attempt_install_pip(module_name, message):
         return False
     try:
         bot.reply_to(message, f"🐍 Module `{module_name}` not found. Installing `{package_name}`...", parse_mode='Markdown')
-        command = [sys.executable, '-m', 'pip', 'install', package_name]
+        command = [sys.executable, '-m', 'pip', 'install', '--no-cache-dir', package_name]
         logger.info(f"Running install: {' '.join(command)}")
         result = subprocess.run(command, capture_output=True, text=True, check=False, encoding='utf-8', errors='ignore')
         if result.returncode == 0:
             bot.reply_to(message, f"✅ Package `{package_name}` (for `{module_name}`) installed.", parse_mode='Markdown')
             return True
-        else:
-            error_msg = f"❌ Failed to install `{package_name}` for `{module_name}`.\nLog:\n```\n{result.stderr or result.stdout}\n```"
-            if len(error_msg) > 4000: error_msg = error_msg[:4000] + "\n... (Log truncated)"
-            bot.reply_to(message, error_msg, parse_mode='Markdown')
-            return False
+        error_msg = f"❌ Failed to install `{package_name}` for `{module_name}`.\nLog:\n```\n{result.stderr or result.stdout}\n```"
+        if len(error_msg) > 4000:
+            error_msg = error_msg[:4000] + "\n... (Log truncated)"
+        bot.reply_to(message, error_msg, parse_mode='Markdown')
+        return False
     except Exception as e:
         bot.reply_to(message, f"❌ Error installing `{package_name}`: {str(e)}")
         return False
+
 
 def attempt_install_npm(module_name, user_folder, message):
     try:
@@ -435,17 +476,18 @@ def attempt_install_npm(module_name, user_folder, message):
         if result.returncode == 0:
             bot.reply_to(message, f"✅ Node package `{module_name}` installed locally.", parse_mode='Markdown')
             return True
-        else:
-            error_msg = f"❌ Failed to install Node package `{module_name}`.\nLog:\n```\n{result.stderr or result.stdout}\n```"
-            if len(error_msg) > 4000: error_msg = error_msg[:4000] + "\n... (Log truncated)"
-            bot.reply_to(message, error_msg, parse_mode='Markdown')
-            return False
+        error_msg = f"❌ Failed to install Node package `{module_name}`.\nLog:\n```\n{result.stderr or result.stdout}\n```"
+        if len(error_msg) > 4000:
+            error_msg = error_msg[:4000] + "\n... (Log truncated)"
+        bot.reply_to(message, error_msg, parse_mode='Markdown')
+        return False
     except FileNotFoundError:
-         bot.reply_to(message, "❌ Error: 'npm' not found. Ensure Node.js/npm are installed.")
-         return False
+        bot.reply_to(message, "❌ Error: 'npm' not found. Ensure Node.js/npm are installed.")
+        return False
     except Exception as e:
         bot.reply_to(message, f"❌ Error installing Node package `{module_name}`: {str(e)}")
         return False
+
 
 def run_script(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt=1):
     max_attempts = 2
@@ -458,18 +500,21 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
 
     try:
         if not os.path.exists(script_path):
-             bot.reply_to(message_obj_for_reply, f"❌ Error: Script '{file_name}' not found!")
-             if script_owner_id in user_files:
-                 user_files[script_owner_id] = [f for f in user_files.get(script_owner_id, []) if f[0] != file_name]
-             remove_user_file_db(script_owner_id, file_name)
-             return
+            bot.reply_to(message_obj_for_reply, f"❌ Error: Script '{file_name}' not found!")
+            if script_owner_id in user_files:
+                user_files[script_owner_id] = [f for f in user_files.get(script_owner_id, []) if f[0] != file_name]
+            remove_user_file_db(script_owner_id, file_name)
+            return
 
         if attempt == 1:
             check_command = [sys.executable, script_path]
             check_proc = None
             try:
-                check_proc = subprocess.Popen(check_command, cwd=user_folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='ignore')
-                stdout, stderr = check_proc.communicate(timeout=5)
+                check_proc = subprocess.Popen(
+                    check_command, cwd=user_folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, encoding='utf-8', errors='ignore'
+                )
+                _, stderr = check_proc.communicate(timeout=5)
                 if check_proc.returncode != 0 and stderr:
                     match_py = re.search(r"ModuleNotFoundError: No module named '(.+?)'", stderr)
                     if match_py:
@@ -477,46 +522,62 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
                         if attempt_install_pip(module_name, message_obj_for_reply):
                             bot.reply_to(message_obj_for_reply, f"🔄 Install successful. Retrying '{file_name}'...")
                             time.sleep(2)
-                            threading.Thread(target=run_script, args=(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt + 1)).start()
+                            threading.Thread(
+                                target=run_script,
+                                args=(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt + 1)
+                            ).start()
                             return
-                        else:
-                            bot.reply_to(message_obj_for_reply, f"❌ Install failed. Cannot run '{file_name}'.")
-                            return
-                    else:
-                         bot.reply_to(message_obj_for_reply, f"❌ Error in script pre-check for '{file_name}':\n```\n{stderr[:500]}\n```", parse_mode='Markdown')
-                         return
+                        bot.reply_to(message_obj_for_reply, f"❌ Install failed. Cannot run '{file_name}'.")
+                        return
+                    bot.reply_to(
+                        message_obj_for_reply,
+                        f"❌ Error in script pre-check for '{file_name}':\n```\n{stderr[:500]}\n```",
+                        parse_mode='Markdown',
+                    )
+                    return
             except subprocess.TimeoutExpired:
-                if check_proc and check_proc.poll() is None: check_proc.kill(); check_proc.communicate()
+                if check_proc and check_proc.poll() is None:
+                    check_proc.kill()
+                    check_proc.communicate()
             except Exception as e:
-                 bot.reply_to(message_obj_for_reply, f"❌ Unexpected error in script pre-check for '{file_name}': {e}")
-                 return
+                bot.reply_to(message_obj_for_reply, f"❌ Unexpected error in script pre-check for '{file_name}': {e}")
+                return
             finally:
-                 if check_proc and check_proc.poll() is None:
-                     check_proc.kill(); check_proc.communicate()
+                if check_proc and check_proc.poll() is None:
+                    check_proc.kill()
+                    check_proc.communicate()
 
         log_file_path = os.path.join(user_folder, f"{os.path.splitext(file_name)[0]}.log")
         log_file = open(log_file_path, 'w', encoding='utf-8', errors='ignore')
-        startupinfo = None; creationflags = 0
+        startupinfo = None
+        creationflags = 0
         if os.name == 'nt':
-             startupinfo = subprocess.STARTUPINFO(); startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-             startupinfo.wShowWindow = subprocess.SW_HIDE
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = subprocess.SW_HIDE
         process = subprocess.Popen(
             [sys.executable, script_path], cwd=user_folder, stdout=log_file, stderr=log_file,
             stdin=subprocess.PIPE, startupinfo=startupinfo, creationflags=creationflags,
-            encoding='utf-8', errors='ignore'
+            encoding='utf-8', errors='ignore',
         )
         bot_scripts[script_key] = {
-            'process': process, 'log_file': log_file, 'file_name': file_name,
+            'process': process,
+            'log_file': log_file,
+            'file_name': file_name,
             'chat_id': message_obj_for_reply.chat.id,
             'script_owner_id': script_owner_id,
-            'start_time': datetime.now(), 'user_folder': user_folder, 'type': 'py', 'script_key': script_key
+            'start_time': datetime.now(),
+            'user_folder': user_folder,
+            'type': 'py',
+            'script_key': script_key,
         }
         bot.reply_to(message_obj_for_reply, f"✅ Python script '{file_name}' started! (PID: {process.pid})")
     except Exception as e:
         bot.reply_to(message_obj_for_reply, f"❌ Error running Python script '{file_name}': {str(e)}")
         if script_key in bot_scripts:
-             kill_process_tree(bot_scripts[script_key])
-             del bot_scripts[script_key]
+            kill_process_tree(bot_scripts[script_key])
+            del bot_scripts[script_key]
+
 
 def run_js_script(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt=1):
     max_attempts = 2
@@ -527,54 +588,74 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
     script_key = f"{script_owner_id}_{file_name}"
     try:
         if not os.path.exists(script_path):
-             bot.reply_to(message_obj_for_reply, f"❌ Error: Script '{file_name}' not found!")
-             if script_owner_id in user_files:
-                 user_files[script_owner_id] = [f for f in user_files.get(script_owner_id, []) if f[0] != file_name]
-             remove_user_file_db(script_owner_id, file_name)
-             return
+            bot.reply_to(message_obj_for_reply, f"❌ Error: Script '{file_name}' not found!")
+            if script_owner_id in user_files:
+                user_files[script_owner_id] = [f for f in user_files.get(script_owner_id, []) if f[0] != file_name]
+            remove_user_file_db(script_owner_id, file_name)
+            return
 
         if attempt == 1:
             check_proc = None
             try:
-                check_proc = subprocess.Popen(['node', script_path], cwd=user_folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='ignore')
-                stdout, stderr = check_proc.communicate(timeout=5)
+                check_proc = subprocess.Popen(
+                    ['node', script_path], cwd=user_folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, encoding='utf-8', errors='ignore'
+                )
+                _, stderr = check_proc.communicate(timeout=5)
                 if check_proc.returncode != 0 and stderr:
                     match_js = re.search(r"Cannot find module '(.+?)'", stderr)
                     if match_js:
                         module_name = match_js.group(1).strip().strip("'\"")
                         if not module_name.startswith('.') and not module_name.startswith('/'):
-                             if attempt_install_npm(module_name, user_folder, message_obj_for_reply):
-                                 time.sleep(2)
-                                 threading.Thread(target=run_js_script, args=(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt + 1)).start()
-                                 return
-                    bot.reply_to(message_obj_for_reply, f"❌ Error in JS script pre-check:\n```\n{stderr[:500]}\n```", parse_mode='Markdown')
+                            if attempt_install_npm(module_name, user_folder, message_obj_for_reply):
+                                time.sleep(2)
+                                threading.Thread(
+                                    target=run_js_script,
+                                    args=(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt + 1)
+                                ).start()
+                                return
+                    bot.reply_to(
+                        message_obj_for_reply,
+                        f"❌ Error in JS script pre-check:\n```\n{stderr[:500]}\n```",
+                        parse_mode='Markdown',
+                    )
                     return
             except subprocess.TimeoutExpired:
-                if check_proc and check_proc.poll() is None: check_proc.kill(); check_proc.communicate()
+                if check_proc and check_proc.poll() is None:
+                    check_proc.kill()
+                    check_proc.communicate()
             except FileNotFoundError:
-                 bot.reply_to(message_obj_for_reply, "❌ Error: 'node' not found.")
-                 return
+                bot.reply_to(message_obj_for_reply, "❌ Error: 'node' not found.")
+                return
             finally:
-                 if check_proc and check_proc.poll() is None: check_proc.kill(); check_proc.communicate()
+                if check_proc and check_proc.poll() is None:
+                    check_proc.kill()
+                    check_proc.communicate()
 
         log_file_path = os.path.join(user_folder, f"{os.path.splitext(file_name)[0]}.log")
         log_file = open(log_file_path, 'w', encoding='utf-8', errors='ignore')
         process = subprocess.Popen(
             ['node', script_path], cwd=user_folder, stdout=log_file, stderr=log_file,
-            stdin=subprocess.PIPE, encoding='utf-8', errors='ignore'
+            stdin=subprocess.PIPE, encoding='utf-8', errors='ignore',
         )
         bot_scripts[script_key] = {
-            'process': process, 'log_file': log_file, 'file_name': file_name,
+            'process': process,
+            'log_file': log_file,
+            'file_name': file_name,
             'chat_id': message_obj_for_reply.chat.id,
             'script_owner_id': script_owner_id,
-            'start_time': datetime.now(), 'user_folder': user_folder, 'type': 'js', 'script_key': script_key
+            'start_time': datetime.now(),
+            'user_folder': user_folder,
+            'type': 'js',
+            'script_key': script_key,
         }
         bot.reply_to(message_obj_for_reply, f"✅ JS script '{file_name}' started! (PID: {process.pid})")
     except Exception as e:
         bot.reply_to(message_obj_for_reply, f"❌ Error running JS script '{file_name}': {str(e)}")
         if script_key in bot_scripts:
-             kill_process_tree(bot_scripts[script_key])
-             del bot_scripts[script_key]
+            kill_process_tree(bot_scripts[script_key])
+            del bot_scripts[script_key]
+
 
 # --- Map import names to actual PyPI package names ---
 TELEGRAM_MODULES = {
@@ -611,24 +692,30 @@ TELEGRAM_MODULES = {
     'asyncio': None, 'json': None, 'datetime': None, 'os': None, 'sys': None,
     're': None, 'time': None, 'math': None, 'random': None, 'logging': None,
     'threading': None, 'subprocess': None, 'zipfile': None, 'tempfile': None,
-    'shutil': None, 'sqlite3': None, 'atexit': None
+    'shutil': None, 'sqlite3': None, 'atexit': None,
 }
 
 # --- Database Operations ---
 DB_LOCK = threading.Lock()
+
 
 def save_user_file(user_id, file_name, file_type='py'):
     with DB_LOCK:
         conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
         c = conn.cursor()
         try:
-            c.execute('INSERT OR REPLACE INTO user_files (user_id, file_name, file_type) VALUES (?, ?, ?)',
-                      (user_id, file_name, file_type))
+            c.execute(
+                'INSERT OR REPLACE INTO user_files (user_id, file_name, file_type) VALUES (?, ?, ?)',
+                (user_id, file_name, file_type),
+            )
             conn.commit()
-            if user_id not in user_files: user_files[user_id] = []
+            if user_id not in user_files:
+                user_files[user_id] = []
             user_files[user_id] = [(fn, ft) for fn, ft in user_files[user_id] if fn != file_name]
             user_files[user_id].append((file_name, file_type))
-        finally: conn.close()
+        finally:
+            conn.close()
+
 
 def remove_user_file_db(user_id, file_name):
     with DB_LOCK:
@@ -639,8 +726,11 @@ def remove_user_file_db(user_id, file_name):
             conn.commit()
             if user_id in user_files:
                 user_files[user_id] = [f for f in user_files[user_id] if f[0] != file_name]
-                if not user_files[user_id]: del user_files[user_id]
-        finally: conn.close()
+                if not user_files[user_id]:
+                    del user_files[user_id]
+        finally:
+            conn.close()
+
 
 def add_active_user(user_id):
     active_users.add(user_id)
@@ -650,50 +740,9 @@ def add_active_user(user_id):
         try:
             c.execute('INSERT OR IGNORE INTO active_users (user_id) VALUES (?)', (user_id,))
             conn.commit()
-        finally: conn.close()
+        finally:
+            conn.close()
 
-def save_subscription(user_id, expiry):
-    with DB_LOCK:
-        conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
-        c = conn.cursor()
-        try:
-            c.execute('INSERT OR REPLACE INTO subscriptions (user_id, expiry) VALUES (?, ?)', (user_id, expiry.isoformat()))
-            conn.commit()
-            user_subscriptions[user_id] = {'expiry': expiry}
-        finally: conn.close()
-
-def remove_subscription_db(user_id):
-    with DB_LOCK:
-        conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
-        c = conn.cursor()
-        try:
-            c.execute('DELETE FROM subscriptions WHERE user_id = ?', (user_id,))
-            conn.commit()
-            if user_id in user_subscriptions: del user_subscriptions[user_id]
-        finally: conn.close()
-
-def add_admin_db(admin_id):
-    with DB_LOCK:
-        conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
-        c = conn.cursor()
-        try:
-            c.execute('INSERT OR IGNORE INTO admins (user_id) VALUES (?)', (admin_id,))
-            conn.commit()
-            admin_ids.add(admin_id)
-        finally: conn.close()
-
-def remove_admin_db(admin_id):
-    if admin_id == OWNER_ID: return False
-    with DB_LOCK:
-        conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
-        c = conn.cursor()
-        try:
-            c.execute('DELETE FROM admins WHERE user_id = ?', (admin_id,))
-            conn.commit()
-            removed = c.rowcount > 0
-            if removed: admin_ids.discard(admin_id)
-            return removed
-        finally: conn.close()
 
 # --- Menu creation ---
 def create_main_menu_inline(user_id):
@@ -703,15 +752,23 @@ def create_main_menu_inline(user_id):
         types.InlineKeyboardButton('📤 Upload File', callback_data='upload'),
         types.InlineKeyboardButton('📂 Check Files', callback_data='check_files'),
         types.InlineKeyboardButton('⚡ Bot Speed', callback_data='speed'),
-        types.InlineKeyboardButton('📞 Contact Owner', url=f'https://t.me/{YOUR_USERNAME.replace("@", "")}')
+        types.InlineKeyboardButton('📞 Contact Owner', url=f'https://t.me/{YOUR_USERNAME.replace("@", "")}'),
     ]
     if user_id in admin_ids:
         markup.add(buttons[0])
         markup.add(buttons[1], buttons[2])
         markup.add(buttons[3], types.InlineKeyboardButton('💳 Subscriptions', callback_data='subscription'))
-        markup.add(types.InlineKeyboardButton('📊 Statistics', callback_data='stats'), types.InlineKeyboardButton('📢 Broadcast', callback_data='broadcast'))
-        markup.add(types.InlineKeyboardButton('🔒 Lock Bot' if not bot_locked else '🔓 Unlock Bot', callback_data='lock_bot' if not bot_locked else 'unlock_bot'),
-                   types.InlineKeyboardButton('🟢 Run All User Scripts', callback_data='run_all_scripts'))
+        markup.add(
+            types.InlineKeyboardButton('📊 Statistics', callback_data='stats'),
+            types.InlineKeyboardButton('📢 Broadcast', callback_data='broadcast'),
+        )
+        markup.add(
+            types.InlineKeyboardButton(
+                '🔒 Lock Bot' if not bot_locked else '🔓 Unlock Bot',
+                callback_data='lock_bot' if not bot_locked else 'unlock_bot',
+            ),
+            types.InlineKeyboardButton('🟢 Run All User Scripts', callback_data='run_all_scripts'),
+        )
         markup.add(types.InlineKeyboardButton('👑 Admin Panel', callback_data='admin_panel'))
         markup.add(buttons[4])
     else:
@@ -722,6 +779,7 @@ def create_main_menu_inline(user_id):
         markup.add(buttons[4])
     return markup
 
+
 def create_reply_keyboard_main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
     layout_to_use = ADMIN_COMMAND_BUTTONS_LAYOUT_USER_SPEC if user_id in admin_ids else COMMAND_BUTTONS_LAYOUT_USER_SPEC
@@ -729,35 +787,49 @@ def create_reply_keyboard_main_menu(user_id):
         markup.add(*[types.KeyboardButton(text) for text in row_buttons_text])
     return markup
 
+
 def create_control_buttons(script_owner_id, file_name, is_running=True):
     markup = types.InlineKeyboardMarkup(row_width=2)
     if is_running:
-        markup.row(types.InlineKeyboardButton("🔴 Stop", callback_data=f'stop_{script_owner_id}_{file_name}'),
-                   types.InlineKeyboardButton("🔄 Restart", callback_data=f'restart_{script_owner_id}_{file_name}'))
-        markup.row(types.InlineKeyboardButton("🗑️ Delete", callback_data=f'delete_{script_owner_id}_{file_name}'),
-                   types.InlineKeyboardButton("📜 Logs", callback_data=f'logs_{script_owner_id}_{file_name}'))
+        markup.row(
+            types.InlineKeyboardButton("🔴 Stop", callback_data=f'stop_{script_owner_id}_{file_name}'),
+            types.InlineKeyboardButton("🔄 Restart", callback_data=f'restart_{script_owner_id}_{file_name}'),
+        )
+        markup.row(
+            types.InlineKeyboardButton("🗑️ Delete", callback_data=f'delete_{script_owner_id}_{file_name}'),
+            types.InlineKeyboardButton("📜 Logs", callback_data=f'logs_{script_owner_id}_{file_name}'),
+        )
     else:
-        markup.row(types.InlineKeyboardButton("🟢 Start", callback_data=f'start_{script_owner_id}_{file_name}'),
-                   types.InlineKeyboardButton("🗑️ Delete", callback_data=f'delete_{script_owner_id}_{file_name}'))
+        markup.row(
+            types.InlineKeyboardButton("🟢 Start", callback_data=f'start_{script_owner_id}_{file_name}'),
+            types.InlineKeyboardButton("🗑️ Delete", callback_data=f'delete_{script_owner_id}_{file_name}'),
+        )
         markup.row(types.InlineKeyboardButton("📜 View Logs", callback_data=f'logs_{script_owner_id}_{file_name}'))
     markup.add(types.InlineKeyboardButton("🔙 Back to Files", callback_data='check_files'))
     return markup
 
+
 def create_admin_panel():
     markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.row(types.InlineKeyboardButton('➕ Add Admin', callback_data='add_admin'),
-               types.InlineKeyboardButton('➖ Remove Admin', callback_data='remove_admin'))
+    markup.row(
+        types.InlineKeyboardButton('➕ Add Admin', callback_data='add_admin'),
+        types.InlineKeyboardButton('➖ Remove Admin', callback_data='remove_admin'),
+    )
     markup.row(types.InlineKeyboardButton('📋 List Admins', callback_data='list_admins'))
     markup.row(types.InlineKeyboardButton('🔙 Back to Main', callback_data='back_to_main'))
     return markup
 
+
 def create_subscription_menu():
     markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.row(types.InlineKeyboardButton('➕ Add Subscription', callback_data='add_subscription'),
-               types.InlineKeyboardButton('➖ Remove Subscription', callback_data='remove_subscription'))
+    markup.row(
+        types.InlineKeyboardButton('➕ Add Subscription', callback_data='add_subscription'),
+        types.InlineKeyboardButton('➖ Remove Subscription', callback_data='remove_subscription'),
+    )
     markup.row(types.InlineKeyboardButton('🔍 Check Subscription', callback_data='check_subscription'))
     markup.row(types.InlineKeyboardButton('🔙 Back to Main', callback_data='back_to_main'))
     return markup
+
 
 # --- File Handling ---
 def handle_zip_file(downloaded_file_content, file_name_zip, message):
@@ -767,7 +839,8 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
     try:
         temp_dir = tempfile.mkdtemp(prefix=f"user_{user_id}_zip_")
         zip_path = os.path.join(temp_dir, file_name_zip)
-        with open(zip_path, 'wb') as new_file: new_file.write(downloaded_file_content)
+        with open(zip_path, 'wb') as new_file:
+            new_file.write(downloaded_file_content)
         with zipfile.ZipFile(zip_path, 'r') as zip_ref:
             for member in zip_ref.infolist():
                 member_path = os.path.abspath(os.path.join(temp_dir, member.filename))
@@ -780,50 +853,70 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
         js_files = [f for f in extracted_items if f.endswith('.js')]
         if 'requirements.txt' in extracted_items:
             bot.reply_to(message, "🔄 Installing Python deps from `requirements.txt`...")
-            subprocess.run([sys.executable, '-m', 'pip', 'install', '-r', os.path.join(temp_dir, 'requirements.txt')], check=False)
+            subprocess.run(
+                [sys.executable, '-m', 'pip', 'install', '--no-cache-dir', '-r', os.path.join(temp_dir, 'requirements.txt')],
+                check=False,
+            )
         if 'package.json' in extracted_items:
             bot.reply_to(message, "🔄 Installing Node deps from `package.json`...")
             subprocess.run(['npm', 'install'], cwd=temp_dir, check=False)
 
-        main_script_name = None; file_type = None
+        main_script_name = None
+        file_type = None
         for p in ['main.py', 'bot.py', 'app.py']:
-            if p in py_files: main_script_name = p; file_type = 'py'; break
+            if p in py_files:
+                main_script_name = p
+                file_type = 'py'
+                break
         if not main_script_name:
             for p in ['index.js', 'main.js', 'bot.js', 'app.js']:
-                if p in js_files: main_script_name = p; file_type = 'js'; break
+                if p in js_files:
+                    main_script_name = p
+                    file_type = 'js'
+                    break
         if not main_script_name:
-            if py_files: main_script_name = py_files[0]; file_type = 'py'
-            elif js_files: main_script_name = js_files[0]; file_type = 'js'
+            if py_files:
+                main_script_name = py_files[0]
+                file_type = 'py'
+            elif js_files:
+                main_script_name = js_files[0]
+                file_type = 'js'
         if not main_script_name:
-            bot.reply_to(message, "❌ No `.py` or `.js` script found in archive!"); return
+            bot.reply_to(message, "❌ No `.py` or `.js` script found in archive!")
+            return
 
         for item_name in os.listdir(temp_dir):
             src_path = os.path.join(temp_dir, item_name)
             dest_path = os.path.join(user_folder, item_name)
-            if os.path.isdir(dest_path): shutil.rmtree(dest_path)
-            elif os.path.exists(dest_path): os.remove(dest_path)
+            if os.path.isdir(dest_path):
+                shutil.rmtree(dest_path)
+            elif os.path.exists(dest_path):
+                os.remove(dest_path)
             shutil.move(src_path, dest_path)
 
         save_user_file(user_id, main_script_name, file_type)
         main_script_path = os.path.join(user_folder, main_script_name)
         bot.reply_to(message, f"✅ Files extracted. Starting main script: `{main_script_name}`...", parse_mode='Markdown')
         if file_type == 'py':
-             threading.Thread(target=run_script, args=(main_script_path, user_id, user_folder, main_script_name, message)).start()
+            threading.Thread(target=run_script, args=(main_script_path, user_id, user_folder, main_script_name, message)).start()
         elif file_type == 'js':
-             threading.Thread(target=run_js_script, args=(main_script_path, user_id, user_folder, main_script_name, message)).start()
+            threading.Thread(target=run_js_script, args=(main_script_path, user_id, user_folder, main_script_name, message)).start()
     except Exception as e:
         bot.reply_to(message, f"❌ Error processing zip: {str(e)}")
     finally:
         if temp_dir and os.path.exists(temp_dir):
             shutil.rmtree(temp_dir, ignore_errors=True)
 
+
 def handle_js_file(file_path, script_owner_id, user_folder, file_name, message):
     save_user_file(script_owner_id, file_name, 'js')
     threading.Thread(target=run_js_script, args=(file_path, script_owner_id, user_folder, file_name, message)).start()
 
+
 def handle_py_file(file_path, script_owner_id, user_folder, file_name, message):
     save_user_file(script_owner_id, file_name, 'py')
     threading.Thread(target=run_script, args=(file_path, script_owner_id, user_folder, file_name, message)).start()
+
 
 # --- Logic Functions ---
 def _logic_send_welcome(message):
@@ -836,7 +929,8 @@ def _logic_send_welcome(message):
         add_active_user(user_id)
         try:
             bot.send_message(OWNER_ID, f"🎉 New user!\n👤 {message.from_user.first_name}\n🆔 `{user_id}`", parse_mode='Markdown')
-        except Exception: pass
+        except Exception:
+            pass
 
     file_limit = get_user_file_limit(user_id)
     current_files = get_user_file_count(user_id)
@@ -845,33 +939,42 @@ def _logic_send_welcome(message):
     if user_id in user_subscriptions and user_subscriptions[user_id]['expiry'] > datetime.now():
         user_status = "⭐ Premium"
 
-    welcome_msg_text = (f"〽️ Welcome, {message.from_user.first_name}!\n\n🆔 ID: `{user_id}`\n"
-                        f"🔰 Status: {user_status}\n📁 Files: {current_files} / {limit_str}\n\n"
-                        f"🤖 Host & run Python (`.py`) or JS (`.js`) scripts.\n👇 Use buttons below.")
+    welcome_msg_text = (
+        f"〽️ Welcome, {message.from_user.first_name}!\n\n🆔 ID: `{user_id}`\n"
+        f"🔰 Status: {user_status}\n📁 Files: {current_files} / {limit_str}\n\n"
+        f"🤖 Host & run Python (`.py`) or JS (`.js`) scripts.\n👇 Use buttons below."
+    )
     bot.send_message(chat_id, welcome_msg_text, reply_markup=create_reply_keyboard_main_menu(user_id), parse_mode='Markdown')
+
 
 def _logic_updates_channel(message):
     markup = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton('📢 Updates Channel', url=UPDATE_CHANNEL))
     bot.reply_to(message, "Visit our Updates Channel:", reply_markup=markup)
 
+
 def _logic_upload_file(message):
     user_id = message.from_user.id
     if bot_locked and user_id not in admin_ids:
-        bot.reply_to(message, "⚠️ Bot locked."); return
+        bot.reply_to(message, "⚠️ Bot locked.")
+        return
     if get_user_file_count(user_id) >= get_user_file_limit(user_id):
-        bot.reply_to(message, "⚠️ File limit reached."); return
+        bot.reply_to(message, "⚠️ File limit reached.")
+        return
     bot.reply_to(message, "📤 Send your Python (`.py`), JS (`.js`), or ZIP (`.zip`) file.")
+
 
 def _logic_check_files(message):
     user_id = message.from_user.id
     user_files_list = user_files.get(user_id, [])
     if not user_files_list:
-        bot.reply_to(message, "📂 Your files:\n\n(No files uploaded yet)"); return
+        bot.reply_to(message, "📂 Your files:\n\n(No files uploaded yet)")
+        return
     markup = types.InlineKeyboardMarkup(row_width=1)
     for file_name, file_type in sorted(user_files_list):
         status_icon = "🟢 Running" if is_bot_running(user_id, file_name) else "🔴 Stopped"
         markup.add(types.InlineKeyboardButton(f"{file_name} ({file_type}) - {status_icon}", callback_data=f'file_{user_id}_{file_name}'))
     bot.reply_to(message, "📂 Your files:\nClick to manage.", reply_markup=markup)
+
 
 def _logic_bot_speed(message):
     start_time_ping = time.time()
@@ -880,42 +983,59 @@ def _logic_bot_speed(message):
     response_time = round((time.time() - start_time_ping) * 1000, 2)
     bot.edit_message_text(f"⚡ API Response Time: {response_time} ms", message.chat.id, wait_msg.message_id)
 
+
 def _logic_contact_owner(message):
-    markup = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton('📞 Contact Owner', url=f'https://t.me/{YOUR_USERNAME.replace("@", "")}'))
+    markup = types.InlineKeyboardMarkup().add(
+        types.InlineKeyboardButton('📞 Contact Owner', url=f'https://t.me/{YOUR_USERNAME.replace("@", "")}')
+    )
     bot.reply_to(message, "Click to contact Owner:", reply_markup=markup)
+
 
 def _logic_subscriptions_panel(message):
     if message.from_user.id not in admin_ids:
-        bot.reply_to(message, "⚠️ Admin permissions required."); return
+        bot.reply_to(message, "⚠️ Admin permissions required.")
+        return
     bot.reply_to(message, "💳 Subscription Management", reply_markup=create_subscription_menu())
+
 
 def _logic_statistics(message):
     total_users = len(active_users)
     total_files_records = sum(len(files) for files in user_files.values())
     running_bots_count = len(bot_scripts)
-    bot.reply_to(message, f"📊 Bot Statistics:\n\n👥 Total Users: {total_users}\n📂 Total Files: {total_files_records}\n🟢 Running Scripts: {running_bots_count}")
+    bot.reply_to(
+        message,
+        f"📊 Bot Statistics:\n\n👥 Total Users: {total_users}\n📂 Total Files: {total_files_records}\n🟢 Running Scripts: {running_bots_count}",
+    )
+
 
 def _logic_broadcast_init(message):
     if message.from_user.id not in admin_ids:
-        bot.reply_to(message, "⚠️ Admin permissions required."); return
+        bot.reply_to(message, "⚠️ Admin permissions required.")
+        return
     msg = bot.reply_to(message, "📢 Send message to broadcast.\n/cancel to abort.")
     bot.register_next_step_handler(msg, process_broadcast_message)
 
+
 def _logic_toggle_lock_bot(message):
-    if message.from_user.id not in admin_ids:
-        bot.reply_to(message, "⚠️ Admin permissions required."); return
     global bot_locked
+    if message.from_user.id not in admin_ids:
+        bot.reply_to(message, "⚠️ Admin permissions required.")
+        return
     bot_locked = not bot_locked
     bot.reply_to(message, f"🔒 Bot has been {'locked' if bot_locked else 'unlocked'}.")
 
+
 def _logic_admin_panel(message):
     if message.from_user.id not in admin_ids:
-        bot.reply_to(message, "⚠️ Admin permissions required."); return
+        bot.reply_to(message, "⚠️ Admin permissions required.")
+        return
     bot.reply_to(message, "👑 Admin Panel", reply_markup=create_admin_panel())
+
 
 def _logic_run_all_scripts(message_or_call):
     admin_user_id = message_or_call.from_user.id
-    if admin_user_id not in admin_ids: return
+    if admin_user_id not in admin_ids:
+        return
     msg_obj = message_or_call if isinstance(message_or_call, telebot.types.Message) else message_or_call.message
     started_count = 0
     for target_user_id, files_for_user in dict(user_files).items():
@@ -932,12 +1052,17 @@ def _logic_run_all_scripts(message_or_call):
                     time.sleep(0.5)
     bot.send_message(msg_obj.chat.id, f"✅ Attempted to start {started_count} scripts.")
 
+
 # --- Command & Message Handlers ---
 @bot.message_handler(commands=['start', 'help'])
-def command_send_welcome(message): _logic_send_welcome(message)
+def command_send_welcome(message):
+    _logic_send_welcome(message)
+
 
 @bot.message_handler(commands=['status', 'statistics'])
-def command_show_status(message): _logic_statistics(message)
+def command_show_status(message):
+    _logic_statistics(message)
+
 
 BUTTON_TEXT_TO_LOGIC = {
     "📢 Updates Channel": _logic_updates_channel,
@@ -953,29 +1078,36 @@ BUTTON_TEXT_TO_LOGIC = {
     "👑 Admin Panel": _logic_admin_panel,
 }
 
+
 @bot.message_handler(func=lambda message: message.text in BUTTON_TEXT_TO_LOGIC)
 def handle_button_text(message):
     BUTTON_TEXT_TO_LOGIC[message.text](message)
+
 
 @bot.message_handler(commands=['ping'])
 def ping(message):
     start = time.time()
     msg = bot.reply_to(message, "Pong!")
-    bot.edit_message_text(f"Pong! Latency: {round((time.time() - start)*1000, 2)} ms", message.chat.id, msg.message_id)
+    bot.edit_message_text(f"Pong! Latency: {round((time.time() - start) * 1000, 2)} ms", message.chat.id, msg.message_id)
+
 
 @bot.message_handler(content_types=['document'])
 def handle_file_upload_doc(message):
     user_id = message.from_user.id
     doc = message.document
     if bot_locked and user_id not in admin_ids:
-        bot.reply_to(message, "⚠️ Bot locked."); return
+        bot.reply_to(message, "⚠️ Bot locked.")
+        return
     if get_user_file_count(user_id) >= get_user_file_limit(user_id):
-        bot.reply_to(message, "⚠️ File limit reached."); return
+        bot.reply_to(message, "⚠️ File limit reached.")
+        return
     file_name = doc.file_name
-    if not file_name: return
+    if not file_name:
+        return
     file_ext = os.path.splitext(file_name)[1].lower()
     if file_ext not in ['.py', '.js', '.zip']:
-        bot.reply_to(message, "⚠️ Only `.py`, `.js`, `.zip` allowed."); return
+        bot.reply_to(message, "⚠️ Only `.py`, `.js`, `.zip` allowed.")
+        return
 
     try:
         file_info = bot.get_file(doc.file_id)
@@ -985,19 +1117,25 @@ def handle_file_upload_doc(message):
             handle_zip_file(content, file_name, message)
         else:
             file_path = os.path.join(user_folder, file_name)
-            with open(file_path, 'wb') as f: f.write(content)
-            if file_ext == '.js': handle_js_file(file_path, user_id, user_folder, file_name, message)
-            elif file_ext == '.py': handle_py_file(file_path, user_id, user_folder, file_name, message)
+            with open(file_path, 'wb') as f:
+                f.write(content)
+            if file_ext == '.js':
+                handle_js_file(file_path, user_id, user_folder, file_name, message)
+            elif file_ext == '.py':
+                handle_py_file(file_path, user_id, user_folder, file_name, message)
     except Exception as e:
         bot.reply_to(message, f"❌ Error handling file: {str(e)}")
+
 
 # --- Callback Handlers ---
 @bot.callback_query_handler(func=lambda call: True)
 def handle_callbacks(call):
+    global bot_locked
     data = call.data
     user_id = call.from_user.id
     if bot_locked and user_id not in admin_ids and data not in ['back_to_main', 'speed', 'stats']:
-        bot.answer_callback_query(call.id, "⚠️ Bot locked.", show_alert=True); return
+        bot.answer_callback_query(call.id, "⚠️ Bot locked.", show_alert=True)
+        return
 
     if data == 'upload':
         bot.answer_callback_query(call.id)
@@ -1010,9 +1148,11 @@ def handle_callbacks(call):
         owner_id = int(owner_id_str)
         if user_id == owner_id or user_id in admin_ids:
             is_run = is_bot_running(owner_id, fname)
-            bot.edit_message_text(f"⚙️ Controls for `{fname}`\nStatus: {'🟢 Running' if is_run else '🔴 Stopped'}",
-                                  call.message.chat.id, call.message.message_id,
-                                  reply_markup=create_control_buttons(owner_id, fname, is_run), parse_mode='Markdown')
+            bot.edit_message_text(
+                f"⚙️ Controls for `{fname}`\nStatus: {'🟢 Running' if is_run else '🔴 Stopped'}",
+                call.message.chat.id, call.message.message_id,
+                reply_markup=create_control_buttons(owner_id, fname, is_run), parse_mode='Markdown',
+            )
     elif data.startswith('start_'):
         _, owner_id_str, fname = data.split('_', 2)
         owner_id = int(owner_id_str)
@@ -1040,7 +1180,8 @@ def handle_callbacks(call):
             del bot_scripts[key]
         user_folder = get_user_folder(owner_id)
         fpath = os.path.join(user_folder, fname)
-        if os.path.exists(fpath): os.remove(fpath)
+        if os.path.exists(fpath):
+            os.remove(fpath)
         remove_user_file_db(owner_id, fname)
         bot.answer_callback_query(call.id, f"Deleted {fname}.")
         bot.edit_message_text(f"🗑️ Deleted `{fname}`.", call.message.chat.id, call.message.message_id, parse_mode='Markdown')
@@ -1060,7 +1201,7 @@ def handle_callbacks(call):
     elif data == 'back_to_main':
         bot.edit_message_text("〽️ Main Menu", call.message.chat.id, call.message.message_id, reply_markup=create_main_menu_inline(user_id))
     elif data == 'lock_bot' and user_id in admin_ids:
-        global bot_locked; bot_locked = True
+        bot_locked = True
         bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=create_main_menu_inline(user_id))
     elif data == 'unlock_bot' and user_id in admin_ids:
         bot_locked = False
@@ -1072,14 +1213,20 @@ def handle_callbacks(call):
     elif data == 'subscription' and user_id in admin_ids:
         bot.edit_message_text("💳 Subscription Management", call.message.chat.id, call.message.message_id, reply_markup=create_subscription_menu())
 
+
 def process_broadcast_message(message):
-    if message.from_user.id not in admin_ids: return
+    if message.from_user.id not in admin_ids:
+        return
     if message.text and message.text.lower() == '/cancel':
-        bot.reply_to(message, "Broadcast cancelled."); return
+        bot.reply_to(message, "Broadcast cancelled.")
+        return
     for uid in list(active_users):
-        try: bot.copy_message(uid, message.chat.id, message.message_id)
-        except Exception: pass
+        try:
+            bot.copy_message(uid, message.chat.id, message.message_id)
+        except Exception:
+            pass
     bot.reply_to(message, "✅ Broadcast finished.")
+
 
 # --- Cleanup Function ---
 def cleanup():
@@ -1088,13 +1235,20 @@ def cleanup():
         if key in bot_scripts:
             kill_process_tree(bot_scripts[key])
     logger.warning("Cleanup finished.")
+
+
 atexit.register(cleanup)
 
 # --- Main Execution ---
 if __name__ == '__main__':
-    logger.info("="*40 + "\n🤖 Bot Starting Up...\n" + f"🐍 Python: {sys.version.split()[0]}\n" +
-                f"🔧 Base Dir: {BASE_DIR}\n📁 Upload Dir: {UPLOAD_BOTS_DIR}\n" +
-                f"🔑 Owner ID: {OWNER_ID}\n" + "="*40)
+    logger.info(
+        "=" * 40
+        + "\n🤖 Bot Starting Up...\n"
+        + f"🐍 Python: {sys.version.split()[0]}\n"
+        + f"🔧 Base Dir: {BASE_DIR}\n📁 Upload Dir: {UPLOAD_BOTS_DIR}\n"
+        + f"🔑 Owner ID: {OWNER_ID}\n"
+        + "=" * 40
+    )
     keep_alive()
     logger.info("🚀 Starting polling...")
     while True:
