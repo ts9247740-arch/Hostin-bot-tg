@@ -60,7 +60,7 @@ from flask import Flask, jsonify, render_template_string
 from threading import Thread
 
 # --- Configuration ---
-TOKEN = '8480783358:AAEV8jWlpSoaGv_0LXfptkr5lh7-ZZntxGM'  # Replace with your actual token
+TOKEN = '9037099103:AAHgJZkNZH8TIhTc2ZHQXLhDcuYhSPqJLr0'  # Replace with your actual token
 OWNER_ID = 6499194100  # Replace with your Owner ID
 ADMIN_ID = 6499194100  # Replace with your Admin ID
 YOUR_USERNAME = '@jubayer_ahmed_34'  # Replace with your Telegram username
